@@ -1,0 +1,13 @@
+defaults:
+  project_id: "PJT-2025-001"
+
+rules:
+  - name: "path contains site001"
+    type: "path_contains"
+    value: "site001"
+    project_id: "PJT-2025-001"
+
+  - name: "filename has DTN"
+    type: "filename_regex"
+    value: "(?i)DTN|DONGTAN"
+    project_id: "PJT-2025-001"

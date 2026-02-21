@@ -1,0 +1,10 @@
+{
+  "tenant_id": "TNT-01",
+  "project_id": "PJT-2025-001",
+  "name": "동탄역 복합개발 A-1BL",
+  "security_level": "confidential-high",
+  "acl": [
+    "role:pm",
+    "group:site-001"
+  ]
+}

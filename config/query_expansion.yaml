@@ -1,0 +1,32 @@
+version: 1
+max_added_terms_default: 6
+
+rules:
+  - trigger: "설계변경"
+    add: ["Change Order", "CO", "변경계약", "변경오더", "change order"]
+  - trigger: "변경계약"
+    add: ["Change Order", "CO", "설계변경", "change order"]
+  - trigger: "RFI"
+    add: ["질의서", "정보요청", "request for information"]
+  - trigger: "질의"
+    add: ["RFI", "request for information", "정보요청"]
+  - trigger: "NCR"
+    add: ["부적합", "nonconformance", "non-conformance report"]
+  - trigger: "부적합"
+    add: ["NCR", "nonconformance", "non-conformance report"]
+  - trigger: "지연"
+    add: ["delay", "slippage", "공정지연"]
+  - trigger: "공정"
+    add: ["schedule", "progress", "공정표", "WBS"]
+  - trigger: "도면"
+    add: ["drawing", "샵도", "shop drawing"]
+  - trigger: "회의록"
+    add: ["meeting minutes", "MOM", "minutes"]
+  - trigger: "대책"
+    add: ["mitigation", "countermeasure", "조치계획"]
+  - trigger: "조치"
+    add: ["action", "mitigation", "corrective action"]
+  - trigger: "리스크"
+    add: ["risk", "위험", "risk register"]
+  - trigger: "품질"
+    add: ["quality", "QA", "QC"]

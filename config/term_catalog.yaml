@@ -1,0 +1,75 @@
+# Term catalog for lightweight normalization and query expansion.
+#
+# 목적:
+# - 부서/현장/공종(Trade) 등 다양한 표기(약어/영문/한글)를 Canonical ID로 정규화
+# - LLM planner/query expansion에 '짧은 힌트'로 제공
+# - Ingest 시점에 문서 ACL(ABAC) 값도 Canonical 형태로 저장해 검색/권한/튜닝을 단순화
+#
+# 주의:
+# - Canonical ID는 권장: [A-Z0-9_\-]+ (예: SAFETY, SITE_A, MEP)
+# - synonyms는 실제 문서/질문에서 등장하는 표기를 최대한 많이 넣는 것을 권장
+# - label은 BM25에 도움이 되는 대표 표기(보통 한글)를 권장
+
+version: 1
+
+# Department / 조직
+# - 문서 ACL에는 dept:<CANONICAL>
+# - 사용자 claim(departments)도 가능하면 Canonical을 권장
+
+departments:
+  SAFETY:
+    label: "안전"
+    synonyms: ["안전", "안전팀", "HSE", "SHE", "EHS", "S&H", "Safety"]
+  QUALITY:
+    label: "품질"
+    synonyms: ["품질", "품질팀", "QA", "QC", "품질관리", "Quality"]
+  PROCUREMENT:
+    label: "구매"
+    synonyms: ["구매", "조달", "PROCUREMENT", "PURCHASING", "SCM"]
+  PMO:
+    label: "공무"
+    synonyms: ["PMO", "공무", "공사관리", "프로젝트관리", "Project Management"]
+  DESIGN:
+    label: "설계"
+    synonyms: ["설계", "설계팀", "DESIGN", "Engineering"]
+  COST:
+    label: "원가"
+    synonyms: ["원가", "견적", "COST", "Estimating", "QS"]
+
+# Sites / 현장
+# - 문서 ACL에는 site:<CANONICAL>
+# - label은 질의 확장에 유리한 대표 표기(예: 현장명)
+
+sites:
+  GLOBAL:
+    label: "공통"
+    synonyms: ["전사", "공통", "global", "GLOBAL"]
+  SITE_A:
+    label: "현장A"
+    synonyms: ["현장A", "A현장", "SITE-A", "SITE A", "A SITE", "현장 A"]
+  SITE_B:
+    label: "현장B"
+    synonyms: ["현장B", "B현장", "SITE-B", "SITE B", "B SITE", "현장 B"]
+
+# Trades / 공종
+# - 문서 ACL에는 trade:<CANONICAL>
+
+trades:
+  CIVIL:
+    label: "토목"
+    synonyms: ["토목", "CIVIL", "Civil"]
+  ARCH:
+    label: "건축"
+    synonyms: ["건축", "ARCH", "Architecture"]
+  STRUCT:
+    label: "구조"
+    synonyms: ["구조", "STRUCT", "Structural"]
+  MEP:
+    label: "설비"
+    synonyms: ["설비", "기계", "전기", "기계전기", "MEP", "M/E", "Mechanical", "Electrical"]
+  FIRE:
+    label: "소방"
+    synonyms: ["소방", "FIRE", "Fire"]
+  FINISH:
+    label: "마감"
+    synonyms: ["마감", "인테리어", "FINISH", "Interior"]

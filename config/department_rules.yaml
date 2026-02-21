@@ -1,0 +1,21 @@
+# Department resolver rules (optional)
+#
+# This file is used during ingestion to assign department-based ACL terms.
+#
+# - default: fallback department id when no rule matches
+# - rules: evaluated in order; multiple rules may match and produce multiple departments
+
+default: "ALL"
+
+rules:
+  # Examples (edit to match your org)
+  - match: "(?i)/safety/|\\\bHSE\\\b|안전"
+    dept: "SAFETY"
+  - match: "(?i)/quality/|\\\bQA\\\b|\\\bQC\\\b|품질"
+    dept: "QUALITY"
+  - match: "(?i)/procurement/|구매|자재"
+    dept: "PROCUREMENT"
+  - match: "(?i)/planning/|공정|\\\bP6\\\b|schedule"
+    dept: "PLANNING"
+  - match: "(?i)회의록|minutes|weekly"
+    dept: "PMO"

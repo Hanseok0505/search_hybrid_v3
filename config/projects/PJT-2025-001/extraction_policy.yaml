@@ -1,0 +1,38 @@
+# PJT-2025-001 override: run small DP AB-test sample for PDFs to validate quality
+always_dp_ext:
+  - .png
+  - .jpg
+  - .jpeg
+  - .tif
+  - .tiff
+  - .bmp
+  - .heic
+
+unsupported_ext:
+  - .dwg
+  - .dxf
+  - .rvt
+  - .ifc
+
+pdf:
+  min_chars: 260
+  min_score: 0.33
+  max_control_ratio: 0.02
+  max_replacement_ratio: 0.01
+  table_heavy:
+    pipe_count: 45
+    tab_count: 180
+
+generic:
+  min_chars: 120
+  min_score: 0.25
+
+dp:
+  enabled: true
+  max_file_mb: 25
+  ab_test:
+    enabled: true
+    sample_rate: 0.05
+    choose_best: true
+    min_gain: 0.04
+    bias_dp: 0.02

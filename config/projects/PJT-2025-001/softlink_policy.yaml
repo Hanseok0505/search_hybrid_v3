@@ -1,0 +1,42 @@
+# PJT-2025-001 override: tighter SLA for NCR/RFI, and stricter auto-approve for drawings
+auto_approve:
+  enabled: true
+  default_min_conf: 0.92
+  default_max_per_label: 2
+  require_id_evidence: true
+  per_label:
+    Drawing:
+      min_conf: 0.95
+      max_per_label: 1
+      require_id_evidence: true
+    NCR:
+      min_conf: 0.93
+      max_per_label: 1
+      require_id_evidence: true
+    RFI:
+      min_conf: 0.93
+      max_per_label: 2
+      require_id_evidence: true
+
+evidence:
+  required: true
+  max_per_suggestion: 3
+  require_offset: true
+  min_offset_ratio: 0.75
+
+review:
+  max_comment_chars: 200
+
+sla:
+  enabled: true
+  default_due_hours: 48
+  due_soon_hours: 8
+  auto_expire_enabled: true
+  grace_hours: 72
+  per_label:
+    NCR: { due_hours: 10 }
+    RFI: { due_hours: 16 }
+    ChangeOrder: { due_hours: 24 }
+  confidence_tiers:
+    - { min_conf: 0.95, due_hours: 10 }
+    - { min_conf: 0.90, due_hours: 24 }

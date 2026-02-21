@@ -1,0 +1,50 @@
+version: 1
+
+# Lightweight ranking-profile system for AB calibration.
+#
+# - Profiles are used to tune *retrieval usefulness* without making the system LLM/KG-heavy.
+# - We keep parameters small and bounded; all values are soft boosts (no hard filtering).
+
+profiles:
+  # Baseline
+  A:
+    doc_type_boost_doc: 6
+    taxonomy_boost_doc: 4
+    doc_type_boost_chunk: 5
+    graph_kg_terms_boost: 8
+    section_diversity_max_per_section: 5
+    feature_weights:
+      code_match: 2.0
+      section_match: 0.35
+      kg_overlap: 0.25
+      doc_type_match: 0.6
+
+  # Slightly more aggressive boosts for doc_type/taxonomy + graph signals.
+  # Use AB to validate impact on Recall@k and usefulness.
+  B:
+    doc_type_boost_doc: 7
+    taxonomy_boost_doc: 5
+    doc_type_boost_chunk: 6
+    graph_kg_terms_boost: 10
+    section_diversity_max_per_section: 4
+    feature_weights:
+      code_match: 2.2
+      section_match: 0.4
+      kg_overlap: 0.3
+      doc_type_match: 0.7
+
+
+# Optional per-project overrides.
+# NOTE:
+# - Apply only when the request scope is a single project.
+# - Documents may be multi-project or unscoped; overrides are about the *query scope*, not the doc.
+overrides:
+  global: {}
+
+  # Example:
+  # PJT-001:
+  #   A:
+  #     doc_type_boost_doc: 8
+  #     taxonomy_boost_doc: 5
+  #   B:
+  #     doc_type_boost_doc: 9

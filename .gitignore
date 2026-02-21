@@ -1,0 +1,35 @@
+# Env and secrets
+.env
+.env.local
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual / Conda
+.venv/
+venv/
+.conda/
+
+# Runtime and data
+runtime/
+*.log
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Optional: uncomment if you don't want to track large/cached data
+# *.db
+# node_modules/

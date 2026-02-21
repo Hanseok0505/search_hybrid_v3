@@ -1,0 +1,93 @@
+{
+  "settings": {
+    "analysis": {
+      "analyzer": {
+        "ko_en_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": [
+            "lowercase"
+          ]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "tenant_id": {
+        "type": "keyword"
+      },
+      "project_id": {
+        "type": "keyword"
+      },
+      "project_ids": {
+        "type": "keyword"
+      },
+      "security_level": {
+        "type": "keyword"
+      },
+      "acl": {
+        "type": "keyword"
+      },
+      "doc_type": {
+        "type": "keyword"
+      },
+      "doc_id": {
+        "type": "keyword"
+      },
+      "chunk_id": {
+        "type": "keyword"
+      },
+      "title": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "section": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer",
+        "fields": {
+          "keyword": {
+            "type": "keyword"
+          }
+        }
+      },
+      "chunk_offset_start": {
+        "type": "integer"
+      },
+      "chunk_offset_end": {
+        "type": "integer"
+      },
+      "chunk_text": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "tags": {
+        "type": "keyword"
+      },
+      "signals": {
+        "type": "nested",
+        "properties": {
+          "kind": {
+            "type": "keyword"
+          },
+          "value": {
+            "type": "keyword"
+          },
+          "num": {
+            "type": "double"
+          },
+          "unit": {
+            "type": "keyword"
+          }
+        }
+      },
+      "created_at": {
+        "type": "date"
+      },
+      "updated_at": {
+        "type": "date"
+      }
+    }
+  }
+}

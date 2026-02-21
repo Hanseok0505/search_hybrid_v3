@@ -1,0 +1,27 @@
+# Intent-based boost configuration.
+#
+# 목적:
+# - 질문 의도(intent)에 따라 ABAC(부서/현장/공종 등) 컨텍스트 부스트 강도를 조절
+# - CODE_LOOKUP은 코드/refs 중심으로, EXPLAIN_SUMMARY/RELATION_IMPACT는 컨텍스트(ABAC) 부스트를 더 활용
+#
+# 주의:
+# - 이 파일은 '랭킹 부스트'만 조절합니다. ACL 필터(권한)는 별도로 엄격히 적용됩니다.
+# - 값이 없으면 .env의 ABAC_ACL_BOOST_DOC/CHUNK 또는 ranking profile의 값을 사용합니다.
+
+version: 1
+
+abac_acl_boost:
+  doc:
+    default: 4
+    CODE_LOOKUP: 2
+    FACT_LOOKUP: 3
+    EXPLAIN_SUMMARY: 6
+    RELATION_IMPACT: 7
+    GENERAL_SEARCH: 4
+  chunk:
+    default: 3
+    CODE_LOOKUP: 2
+    FACT_LOOKUP: 3
+    EXPLAIN_SUMMARY: 5
+    RELATION_IMPACT: 6
+    GENERAL_SEARCH: 3

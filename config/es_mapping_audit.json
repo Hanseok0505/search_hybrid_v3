@@ -1,0 +1,123 @@
+{
+  "settings": {
+    "analysis": {
+      "analyzer": {
+        "ko_en_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": [
+            "lowercase"
+          ]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": true,
+    "properties": {
+      "ts": {
+        "type": "date",
+        "format": "epoch_millis"
+      },
+      "tenant_id": {
+        "type": "keyword"
+      },
+      "project_id": {
+        "type": "keyword"
+      },
+      "endpoint": {
+        "type": "keyword"
+      },
+      "user": {
+        "type": "keyword"
+      },
+      "action": {
+        "type": "keyword"
+      },
+      "decision": {
+        "type": "keyword"
+      },
+      "latency_ms": {
+        "type": "integer"
+      },
+      "query_hash": {
+        "type": "keyword"
+      },
+      "sec_levels": {
+        "type": "keyword"
+      },
+      "returned_doc_ids": {
+        "type": "keyword"
+      },
+      "citations_used": {
+        "type": "keyword"
+      },
+      "doc_id": {
+        "type": "keyword"
+      },
+      "entity_label": {
+        "type": "keyword"
+      },
+      "entity_key": {
+        "type": "keyword"
+      },
+      "review_comment_hash": {
+        "type": "keyword"
+      },
+      "review_comment_len": {
+        "type": "integer"
+      },
+      "review_comment_masked": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "schema_version": {
+        "type": "integer"
+      },
+      "actor": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "roles": {
+            "type": "keyword"
+          },
+          "groups": {
+            "type": "keyword"
+          }
+        }
+      },
+      "request": {
+        "properties": {
+          "endpoint": {
+            "type": "keyword"
+          },
+          "req_id": {
+            "type": "keyword"
+          },
+          "trace_id": {
+            "type": "keyword"
+          },
+          "ip": {
+            "type": "keyword"
+          },
+          "user_agent": {
+            "type": "text",
+            "analyzer": "ko_en_analyzer"
+          }
+        }
+      },
+      "reason": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "ip": {
+        "type": "keyword"
+      },
+      "user_agent": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      }
+    }
+  }
+}

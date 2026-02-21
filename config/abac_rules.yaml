@@ -1,0 +1,34 @@
+# Attribute-Based Access Control (ABAC) rules for ingest-time tagging.
+#
+# This file is optional. If a document already contains ABAC metadata (e.g., via Tika meta or upstream extractor),
+# those values take precedence.
+#
+# Output is encoded into the document ACL terms as:
+#   site:{SITE_ID}, trade:{TRADE_ID}, vendor:{VENDOR_ID}, contract:{CONTRACT_ID}
+#
+# Examples below are intentionally simple; tune them to your repository conventions.
+
+defaults:
+  sites: []
+  trades: []
+  vendors: []
+  contracts: []
+
+rules:
+  - match: "(?i)/site[-_ ]?a/|현장A|SITE[ -_]?A"
+    sites: ["SITE_A"]
+  - match: "(?i)/site[-_ ]?b/|현장B|SITE[ -_]?B"
+    sites: ["SITE_B"]
+
+  - match: "(?i)/mep/|전기|기계|설비"
+    trades: ["MEP"]
+  - match: "(?i)/civil/|토목"
+    trades: ["CIVIL"]
+  - match: "(?i)/arch/|건축"
+    trades: ["ARCH"]
+
+  - match: "(?i)vendor[-_ ]?123|협력사123"
+    vendors: ["VENDOR_123"]
+
+  - match: "(?i)contract[-_ ]?2026[-_ ]?01|C-2026-01"
+    contracts: ["C-2026-01"]

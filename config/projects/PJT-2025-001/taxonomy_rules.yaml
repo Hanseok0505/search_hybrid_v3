@@ -1,0 +1,28 @@
+rules:
+  - doc_type: drawing
+    confidence: 0.9
+    any_keywords: ["도면", "DRAWING", "S-","A-","M-","E-"]
+  - doc_type: change_order
+    confidence: 0.9
+    any_keywords: ["CO-", "변경계약", "Change Order", "설계변경"]
+  - doc_type: ncr
+    confidence: 0.9
+    any_keywords: ["NCR-", "부적합", "시정조치"]
+  - doc_type: rfi
+    confidence: 0.9
+    any_keywords: ["RFI-", "질의", "문의", "Query"]
+  - doc_type: meeting_minutes
+    confidence: 0.85
+    any_keywords: ["회의록", "minutes", "미팅", "회의"]
+  - doc_type: weekly_report
+    confidence: 0.85
+    any_keywords: ["주간", "주간보고", "weekly", "공정보고"]
+  - doc_type: schedule
+    confidence: 0.8
+    any_keywords: ["공정표", "schedule", "bar chart", "S-curve"]
+  - doc_type: boq
+    confidence: 0.8
+    any_keywords: ["내역서", "BOQ", "수량", "단가"]
+default:
+  doc_type: unknown
+  confidence: 0.5

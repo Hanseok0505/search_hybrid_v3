@@ -1,0 +1,28 @@
+levels:
+  - name: critical
+    confidence: 0.95
+    any_keywords:
+      - "주민번호"
+      - "계좌번호"
+      - "비밀번호"
+      - "송금"
+      - "급여"
+  - name: confidential-high
+    confidence: 0.85
+    any_keywords:
+      - "계약"
+      - "견적"
+      - "단가"
+      - "금액"
+      - "공사비"
+      - "원가"
+      - "하도급"
+      - "협력사"
+  - name: public
+    confidence: 0.7
+    any_keywords:
+      - "공개"
+      - "보도자료"
+default:
+  name: low
+  confidence: 0.6

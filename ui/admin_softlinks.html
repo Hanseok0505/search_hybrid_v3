@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"/>
+  <title>Softlink Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 16px; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+    input, select, button, textarea { padding: 8px; }
+    textarea { min-height: 38px; }
+    .grid { display:grid; grid-template-columns: 1.2fr 0.8fr; gap: 14px; margin-top: 12px; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { border:1px solid #ddd; padding: 8px; vertical-align: top; }
+    th { background:#f6f6f6; text-align:left; position: sticky; top:0; z-index:1; }
+    .pill { padding:2px 6px; border:1px solid #ccc; border-radius: 12px; font-size: 12px; display:inline-block; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono"; font-size: 12px; }
+    .snippet { white-space: pre-wrap; border:1px solid #ddd; padding: 10px; border-radius: 8px; }
+    mark { padding:0 2px; }
+    .muted { color:#666; }
+    .panel { border:1px solid #ddd; padding:12px; border-radius: 8px; }
+    .panel h3 { margin:0 0 10px 0; font-size: 16px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .right { margin-left:auto; }
+    .scroll { max-height: 72vh; overflow:auto; }
+    .small { font-size: 12px; }
+    .chk { width: 18px; height: 18px; }
+    .btnlink { text-decoration: underline; background:none; border:none; padding:0; cursor:pointer; color:#0366d6; }
+  </style>
+</head>
+<body>
+  <h2>Softlink Admin Console</h2>
+
+  <div class="row">
+    <label>API Base <input id="base" value="" placeholder="(비우면 same origin)"/></label>
+    <label>Project <input id="project" value="PJT-2025-001"/></label>
+
+    <label>Status
+      <select id="status">
+        <option value="proposed">proposed</option>
+        <option value="approved">approved</option>
+        <option value="rejected">rejected</option>
+        <option value="expired">expired</option>
+      </select>
+    </label>
+
+    <label>Assignee <input id="assignee" placeholder="(optional) reviewer id"/></label>
+    <label><input id="unassignedOnly" type="checkbox"/> unassigned only</label>
+    <label>SLA
+      <select id="sla">
+        <option value="">(any)</option>
+        <option value="on_time">on_time</option>
+        <option value="due_soon">due_soon</option>
+        <option value="overdue">overdue</option>
+      </select>
+    </label>
+    <label>Limit <input id="limit" type="number" value="50" min="1" max="200"/></label>
+    <label class="right">Filter <input id="filter" placeholder="doc_id / key / label / evidence"/></label>
+    <button id="load">Load</button>
+    <button id="claim">Claim next</button>
+    <button id="slaTick">SLA tick</button>
+    <button id="stats">Stats</button>
+    <button id="dashboard">Dashboard</button>
+  </div>
+
+  <div class="row" style="margin-top:8px">
+    <label style="flex:1">Bearer Token <input id="token" style="width:100%" placeholder="JWT (admin 또는 pm 권한 필요)"/></label>
+    <span class="right mono" id="msg"></span>
+  </div>
+
+  <div id="statsBox" class="small muted" style="margin-top:6px"></div>
+
+  <div class="row" style="margin-top:10px">
+    <span class="pill">Bulk</span>
+    <label>Action
+      <select id="bulkAction">
+        <option value="approve">approve</option>
+        <option value="reject">reject</option>
+        <option value="expire">expire</option>
+      </select>
+    </label>
+    <label style="flex:1">Comment <input id="bulkComment" style="width:100%" placeholder="(선택) 검수 코멘트 - 최대 200자"/></label>
+    <button id="bulkApply">Apply to Selected</button>
+    <span class="small muted">체크박스 선택 후 bulk 처리 (최대 200개)</span>
+  </div>
+
+  <div class="grid">
+    <div class="panel scroll">
+      <h3>Queue</h3>
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th style="width: 4%"><input id="chkAll" type="checkbox" class="chk"/></th>
+            <th style="width: 20%">doc_id</th>
+            <th style="width: 18%">entity</th>
+            <th style="width: 7%">conf</th>
+            <th>why / evidence</th>
+            <th style="width: 22%">actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="small muted" style="margin-top:8px">
+        Tip: preview로 evidence 하이라이트 확인 후 approve/reject 하세요. "Open doc"로 전체 문서 보기/점프 가능.
+      </div>
+    </div>
+
+    <div class="panel scroll">
+      <h3>Preview</h3>
+      <div id="preview" class="snippet muted">항목을 preview하면 evidence 하이라이트(복수 evidence 포함) 표시</div>
+
+      <h3 style="margin-top:14px">Audit</h3>
+      <div id="audit" class="snippet muted">승인/거절/자동승격 이력</div>
+    </div>
+  </div>
+
+<script>
+function apiBase() {
+  const b = document.getElementById('base').value.trim();
+  return b ? b.replace(/\/$/,'') : '';
+}
+function authHeaders() {
+  const t = document.getElementById('token').value.trim();
+  return t ? {"Authorization": "Bearer " + t} : {};
+}
+function setMsg(s){ document.getElementById('msg').textContent = s || ""; }
+
+async function post(path, body){
+  const url = apiBase() + path;
+  const r = await fetch(url, {
+    method:"POST",
+    headers: {"Content-Type":"application/json", ...authHeaders()},
+    body: JSON.stringify(body)
+  });
+  const txt = await r.text();
+  let js = null;
+  try { js = JSON.parse(txt); } catch(e) {}
+  if(!r.ok){
+    throw new Error((js && js.detail) ? js.detail : ("HTTP " + r.status + " " + txt));
+  }
+  return js;
+}
+
+function esc(s){ return (s||"").toString().replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[m])); }
+
+function fmtTs(ts){
+  if(!ts) return "";
+  try { return new Date(parseInt(ts,10)*1000).toLocaleString(); } catch(e){ return ""+ts; }
+}
+
+function renderPreview(p){
+  const box = document.getElementById('preview');
+  if(!p){ box.textContent=""; return; }
+  const main = (p.evidences && p.evidences.length) ? p.evidences[0] : null;
+  let html = "<div class='small'><span class='pill'>"+esc(p.security_level)+"</span> "
+           + "<span class='mono'>"+esc(p.doc_id)+"</span> "
+           + "<b>"+esc(p.title||"")+"</b> "
+           + "<span class='mono'>conf="+(p.confidence||0).toFixed(3)+"</span></div>";
+
+  function block(ev, idx){
+    const sn = ev.snippet || "";
+    const hs = ev.highlight_start, he = ev.highlight_end;
+    let b = "<div class='small muted' style='margin-top:10px'>evidence #"+(idx+1)+": <span class='mono'>"+esc(ev.evidence_span||"")+"</span></div>";
+    if(hs!=null && he!=null && he>hs && he<=sn.length){
+      b += "<div class='snippet' style='margin-top:6px'>" + esc(sn.slice(0,hs))
+        + "<mark>" + esc(sn.slice(hs,he)) + "</mark>"
+        + esc(sn.slice(he)) + "</div>";
+    } else {
+      b += "<div class='snippet' style='margin-top:6px'>" + esc(sn) + "</div>";
+    }
+    return b;
+  }
+
+  if(p.evidences && p.evidences.length){
+    p.evidences.forEach((ev, idx)=>{ html += block(ev, idx); });
+  } else {
+    html += "<div class='snippet' style='margin-top:10px'>" + esc(p.snippet||"") + "</div>";
+  }
+  box.innerHTML = html;
+}
+
+function renderAudit(items){
+  const box = document.getElementById('audit');
+  if(!items || !items.length){
+    box.innerHTML = "<span class='muted'>이력 없음</span>";
+    return;
+  }
+  let html = "";
+  items.forEach(ev=>{
+    const ts = ev.ts ? new Date(ev.ts).toLocaleString() : "";
+    html += "<div class='small' style='margin-bottom:8px'>"
+         + "<span class='pill'>"+esc(ev.action||"")+"</span> "
+         + "<span class='mono'>"+esc(ts)+"</span> "
+         + "<span class='mono'>by "+esc(ev.user||"")+"</span>";
+    if(ev.review_comment_masked){
+      html += "<div class='mono muted'>comment: "+esc(ev.review_comment_masked)+"</div>";
+    }
+    html += "</div>";
+  });
+  box.innerHTML = html;
+}
+
+async function loadAudit(project_id, item){
+  try{
+    const a = await post("/admin/softlinks/audit", {
+      project_id,
+      doc_id: item.doc_id,
+      entity_label: item.entity_label,
+      entity_key: item.entity_key,
+      limit: 30,
+      days_back: 21
+    });
+    renderAudit(a.items||[]);
+  }catch(e){
+    document.getElementById('audit').textContent = "audit error: " + e.message;
+  }
+}
+
+async function preview(project_id, item){
+  setMsg("preview...");
+  try{
+    const p = await post("/admin/softlinks/preview", {
+      project_id,
+      doc_id: item.doc_id,
+      entity_label: item.entity_label,
+      entity_key: item.entity_key,
+      window: 280
+    });
+    renderPreview(p);
+    await loadAudit(project_id, item);
+    setMsg("");
+  }catch(e){
+    setMsg("error: " + e.message);
+  }
+}
+
+async function decide(project_id, item, act, comment){
+  setMsg(act + "...");
+  await post("/admin/softlinks/decide", {
+    project_id,
+    doc_id: item.doc_id,
+    entity_label: item.entity_label,
+    entity_key: item.entity_key,
+    action: act,
+    comment: comment || null
+  });
+  setMsg("done: " + act);
+}
+
+async function assign(project_id, item, assignee){
+  await post("/admin/softlinks/assign", {
+    project_id,
+    doc_id: item.doc_id,
+    entity_label: item.entity_label,
+    entity_key: item.entity_key,
+    assignee: assignee || null
+  });
+}
+
+function passesFilter(item, q){
+  if(!q) return true;
+  q = q.toLowerCase();
+  return (item.doc_id||"").toLowerCase().includes(q)
+      || (item.entity_label||"").toLowerCase().includes(q)
+      || (item.entity_key||"").toLowerCase().includes(q)
+      || (item.evidence_span||"").toLowerCase().includes(q);
+}
+
+function openDocViewer(project_id, doc_id){
+  const url = (apiBase() ? apiBase() : "") + "/ui/doc_viewer.html?project_id="+encodeURIComponent(project_id)+"&doc_id="+encodeURIComponent(doc_id);
+  window.open(url, "_blank");
+}
+
+let _loadedItems = [];
+
+async function loadList(){
+  setMsg("loading...");
+  const project_id = document.getElementById('project').value.trim();
+  const status = document.getElementById('status').value;
+  const limit = parseInt(document.getElementById('limit').value||"50",10);
+  const filterQ = document.getElementById('filter').value.trim();
+
+  const assignee = (document.getElementById('assignee').value||"").trim() || null;
+  const unassigned_only = !!document.getElementById('unassignedOnly').checked;
+  const sla_state = (document.getElementById('sla').value||"").trim() || null;
+
+  const data = await post("/admin/softlinks/list", {project_id, status, limit, offset:0, assignee, unassigned_only, sla_state});
+  const tb = document.querySelector("#tbl tbody");
+  tb.innerHTML="";
+
+  const items = (data.items||[]).filter(it=>passesFilter(it, filterQ));
+  _loadedItems = items;
+
+  items.forEach((item, idx)=>{
+    const tr = document.createElement("tr");
+    const evCount = (item.evidence_spans && item.evidence_spans.length) ? item.evidence_spans.length : (item.evidence_span ? 1 : 0);
+
+    const dueStr = item.due_at ? fmtTs(item.due_at) : "";
+    const sla = item.sla_state || "";
+    const assigned = item.assigned_to || "";
+
+    tr.innerHTML = `
+      <td><input type="checkbox" class="chk rowchk" data-idx="${idx}"/></td>
+      <td class="mono">
+        <div>${esc(item.doc_id)}</div>
+        <button class="btnlink" data-act="openDoc">Open doc</button>
+      </td>
+      <td>
+        <div class="pill">${esc(item.entity_label)}</div>
+        <div class="mono">${esc(item.entity_key)}</div>
+      </td>
+      <td class="mono">${(item.confidence||0).toFixed(3)}</td>
+      <td>
+        <div>${esc(item.why||"")}</div>
+        <div class="mono muted" style="margin-top:6px">${esc(item.evidence_span||"")}</div>
+        <div class="small muted" style="margin-top:6px">evidence_count: ${evCount}</div>
+        <div class="small muted" style="margin-top:6px">sla: <span class="pill">${esc(sla||"-")}</span> due: ${esc(dueStr||"-")} assigned: <span class="mono">${esc(assigned||"-")}</span></div>
+        <div class="small muted" style="margin-top:6px">created: ${esc(fmtTs(item.created_at)||item.created_at||"")} reviewed: ${esc(fmtTs(item.reviewed_at)||item.reviewed_at||"")}</div>
+        <div class="small" style="margin-top:8px">
+          <input class="comment" data-idx="${idx}" style="width:100%" placeholder="(선택) 코멘트 - 최대 200자" value="${esc(item.review_comment||"")}"/>
+        </div>
+      </td>
+      <td>
+        <div class="actions">
+          <button data-act="preview">preview</button>
+          <button data-act="approve">approve</button>
+          <button data-act="reject">reject</button>
+        </div>
+        <div class="actions" style="margin-top:6px">
+          <button data-act="approve_next">approve+next</button>
+          <button data-act="reject_next">reject+next</button>
+        </div>
+        <div class="actions" style="margin-top:6px">
+          <button data-act="release">release</button>
+          <button data-act="assign_filter">assign(assignee)</button>
+        </div>
+      </td>
+    `;
+
+    const getRowComment = ()=>{
+      const inp = tr.querySelector("input.comment");
+      return inp ? inp.value.trim() : "";
+    };
+
+    tr.querySelectorAll("button").forEach(btn=>{
+      btn.addEventListener("click", async ()=>{
+        const act = btn.getAttribute("data-act");
+        try{
+          if(act==="openDoc"){
+            openDocViewer(project_id, item.doc_id);
+            return;
+          }
+          if(act==="preview"){
+            await preview(project_id, item);
+          } else if(act==="release"){
+            await assign(project_id, item, null);
+            await loadList();
+          } else if(act==="assign_filter"){
+            const a = (document.getElementById('assignee').value||"").trim();
+            if(!a){ setMsg("assignee input required"); return; }
+            await assign(project_id, item, a);
+            await loadList();
+          } else if(act==="approve_next"){
+            await decide(project_id, item, "approve", getRowComment());
+            const next = items[idx+1];
+            await loadList();
+            if(next) await preview(project_id, next);
+          } else if(act==="reject_next"){
+            await decide(project_id, item, "reject", getRowComment());
+            const next = items[idx+1];
+            await loadList();
+            if(next) await preview(project_id, next);
+          } else if(act==="approve" || act==="reject" || act==="expire"){
+            await decide(project_id, item, act, getRowComment());
+            await loadList();
+          } else {
+            // noop
+          }
+        } catch(e){
+          setMsg("error: " + e.message);
+        }
+      });
+    });
+
+    tr.addEventListener("dblclick", ()=>preview(project_id, item).catch(e=>setMsg("error: "+e.message)));
+    tb.appendChild(tr);
+  });
+
+  setMsg("loaded: " + items.length);
+  // refresh summary stats (best-effort)
+  loadStats().catch(()=>{});
+}
+
+async function claimNext(){
+  const project_id = document.getElementById('project').value.trim();
+  const res = await post("/admin/softlinks/claim_next", {project_id, label: null});
+  if(!res || !res.item){
+    setMsg("no unassigned items");
+    return;
+  }
+  // load list filtered by assignee (optional): if assignee field is empty, leave as is
+  await loadList();
+  await preview(project_id, res.item);
+}
+
+async function slaTick(){
+  const project_id = document.getElementById('project').value.trim();
+  const res = await post("/admin/softlinks/sla_tick", {project_id});
+  setMsg("SLA tick: updated=" + (res.updated||0) + " expired=" + (res.expired||0));
+  await loadList();
+}
+
+async function loadStats(){
+  const project_id = document.getElementById('project').value.trim();
+  const box = document.getElementById('statsBox');
+  if(!box) return;
+  try{
+    const res = await post("/admin/softlinks/stats", {project_id});
+    const bs = res.by_status || {};
+    const p = res.proposed || {};
+    const statusLine = "status: " + Object.entries(bs).map(([k,v])=>k+"="+v).join(" | ");
+    const pLine = "proposed: total=" + (p.total||0) + " unassigned=" + (p.unassigned||0) + " overdue=" + (p.overdue||0);
+    const slaLine = "sla: " + Object.entries(p.by_sla_state||{}).map(([k,v])=>k+"="+v).join(" | ");
+    const topAssignees = Object.entries(p.by_assignee||{}).slice(0,6).map(([k,v])=>k+"="+v).join(" | ");
+    const assLine = topAssignees ? ("assignee(top): " + topAssignees) : "";
+    box.textContent = [statusLine, pLine, slaLine, assLine].filter(Boolean).join("\n");
+  } catch(e){
+    box.textContent = "stats error: " + e.message;
+  }
+}
+
+function getSelectedItems(){
+  const chks = document.querySelectorAll("input.rowchk");
+  const selected = [];
+  chks.forEach(ch=>{
+    if(ch.checked){
+      const idx = parseInt(ch.getAttribute("data-idx"),10);
+      const item = _loadedItems[idx];
+      if(item) selected.push({item, idx});
+    }
+  });
+  return selected;
+}
+
+async function bulkApply(){
+  const project_id = document.getElementById('project').value.trim();
+  const action = document.getElementById('bulkAction').value;
+  const comment = document.getElementById('bulkComment').value.trim();
+  const sel = getSelectedItems();
+  if(!sel.length){
+    setMsg("no items selected");
+    return;
+  }
+  setMsg("bulk " + action + " ...");
+
+  const decisions = sel.slice(0,200).map(({item, idx})=>{
+    // per-row comment has priority, else bulk comment
+    const rowInput = document.querySelector("input.comment[data-idx='"+idx+"']");
+    const c = (rowInput && rowInput.value.trim()) ? rowInput.value.trim() : comment;
+    return {
+      doc_id: item.doc_id,
+      entity_label: item.entity_label,
+      entity_key: item.entity_key,
+      action: action,
+      comment: c || null
+    };
+  });
+
+  const res = await post("/admin/softlinks/decide_bulk", {project_id, decisions});
+  setMsg("bulk done: " + JSON.stringify(res.counts));
+  await loadList();
+}
+
+document.getElementById('load').addEventListener('click', ()=>loadList().catch(e=>setMsg("error: "+e.message)));
+document.getElementById('claim').addEventListener('click', ()=>claimNext().catch(e=>setMsg("error: "+e.message)));
+document.getElementById('slaTick').addEventListener('click', ()=>slaTick().catch(e=>setMsg("error: "+e.message)));
+document.getElementById('stats').addEventListener('click', ()=>loadStats().catch(e=>setMsg("error: "+e.message)));
+document.getElementById('bulkApply').addEventListener('click', ()=>bulkApply().catch(e=>setMsg("error: "+e.message)));
+document.getElementById('chkAll').addEventListener('change', (e)=>{
+  const on = e.target.checked;
+  document.querySelectorAll("input.rowchk").forEach(ch=>{ ch.checked = on; });
+});
+</script>
+</body>
+</html>

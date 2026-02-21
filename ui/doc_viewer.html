@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"/>
+  <title>Document Viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 16px; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+    input, select, button { padding: 8px; }
+    .grid { display:grid; grid-template-columns: 1.3fr 0.7fr; gap: 14px; margin-top: 12px; }
+    .panel { border:1px solid #ddd; padding:12px; border-radius: 8px; }
+    .panel h3 { margin:0 0 10px 0; font-size: 16px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono"; font-size: 12px; }
+    .scroll { max-height: 78vh; overflow:auto; }
+    pre { white-space: pre-wrap; word-break: break-word; margin:0; }
+    mark { padding:0 2px; }
+    .pill { padding:2px 6px; border:1px solid #ccc; border-radius: 12px; font-size: 12px; display:inline-block; }
+    .small { font-size: 12px; }
+    .muted { color:#666; }
+    .item { border:1px solid #eee; border-radius: 8px; padding:8px; margin-bottom:8px; }
+    .item:hover { background:#fafafa; }
+    .btnlink { text-decoration: underline; background:none; border:none; padding:0; cursor:pointer; color:#0366d6; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    textarea { width:100%; min-height: 50px; padding:8px; }
+  </style>
+</head>
+<body>
+  <h2>Document Viewer</h2>
+
+  <div class="row">
+    <label>API Base <input id="base" value="" placeholder="(비우면 same origin)"/></label>
+    <label>Project <input id="project" value="PJT-2025-001"/></label>
+    <label>Doc ID <input id="doc" value="" placeholder="doc_id"/></label>
+    <button id="load">Load</button>
+    <span class="mono" id="msg"></span>
+  </div>
+
+  <div class="row" style="margin-top:8px">
+    <label style="flex:1">Bearer Token <input id="token" style="width:100%" placeholder="JWT (admin 또는 pm 권한 필요)"/></label>
+  </div>
+
+  <div class="grid">
+    <div class="panel scroll">
+      <h3 id="title">Document</h3>
+      <div class="small muted" id="meta"></div>
+      <div style="margin-top:10px" class="mono" id="body"></div>
+    </div>
+
+    <div class="panel scroll">
+      <h3>Softlinks (click to highlight)</h3>
+      <div id="softlinks" class="small muted">Load 후 표시됩니다</div>
+
+      <h3 style="margin-top:14px">Approved Links</h3>
+      <div id="approved" class="small muted"></div>
+    </div>
+  </div>
+
+<script>
+function apiBase() {
+  const b = document.getElementById('base').value.trim();
+  return b ? b.replace(/\/$/,'') : '';
+}
+function authHeaders() {
+  const t = document.getElementById('token').value.trim();
+  return t ? {"Authorization": "Bearer " + t} : {};
+}
+function setMsg(s){ document.getElementById('msg').textContent = s || ""; }
+
+async function post(path, body){
+  const url = apiBase() + path;
+  const r = await fetch(url, {
+    method:"POST",
+    headers: {"Content-Type":"application/json", ...authHeaders()},
+    body: JSON.stringify(body)
+  });
+  const txt = await r.text();
+  let js = null;
+  try { js = JSON.parse(txt); } catch(e) {}
+  if(!r.ok){
+    throw new Error((js && js.detail) ? js.detail : ("HTTP " + r.status + " " + txt));
+  }
+  return js;
+}
+
+function esc(s){ return (s||"").toString().replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[m])); }
+
+function highlightBody(body, start, end){
+  if(start==null || end==null || end<=start || start<0) return esc(body);
+  start = Math.max(0, start);
+  end = Math.min(body.length, end);
+  return esc(body.slice(0,start)) + "<mark id='hl'>" + esc(body.slice(start,end)) + "</mark>" + esc(body.slice(end));
+}
+
+function scrollToHighlight(){
+  const el = document.getElementById('hl');
+  if(el) el.scrollIntoView({behavior:"smooth", block:"center"});
+}
+
+async function loadDoc(){
+  setMsg("loading...");
+  const project_id = document.getElementById('project').value.trim();
+  const doc_id = document.getElementById('doc').value.trim();
+  if(!doc_id){ setMsg("doc_id required"); return; }
+
+  const d = await post("/admin/docs/get", {
+    project_id,
+    doc_id,
+    include_softlinks: true,
+    include_approved_links: true,
+    softlink_status: "proposed",
+    softlink_limit: 80
+  });
+
+  const t = d.title || "(no title)";
+  document.getElementById('title').innerHTML = "<span class='pill'>"+esc(d.security_level)+"</span> " + esc(t);
+  document.getElementById('meta').innerHTML = "<span class='mono'>doc_type: "+esc(d.doc_type)+"</span>"
+     + (d.body_truncated ? " <span class='pill'>TRUNCATED</span>" : "")
+     + " <span class='mono'>len: "+esc(d.body_len)+"</span>";
+
+  window._docBodyRaw = d.body || "";
+  document.getElementById('body').innerHTML = "<pre>"+esc(window._docBodyRaw)+"</pre>";
+
+  renderSoftlinks(project_id, doc_id, d.softlinks||[]);
+  renderApproved(d.approved_links||[]);
+  setMsg("loaded");
+}
+
+function renderApproved(items){
+  const box = document.getElementById('approved');
+  if(!items.length){
+    box.innerHTML = "<span class='muted'>없음</span>";
+    return;
+  }
+  let html = "";
+  items.forEach(it=>{
+    html += "<div class='item'><span class='pill'>"+esc(it.entity_label)+"</span> <span class='mono'>"+esc(it.entity_key)+"</span></div>";
+  });
+  box.innerHTML = html;
+}
+
+function renderSoftlinks(project_id, doc_id, items){
+  const box = document.getElementById('softlinks');
+  if(!items.length){
+    box.innerHTML = "<span class='muted'>proposed softlink 없음</span>";
+    return;
+  }
+  let html = "";
+  items.forEach((it, idx)=>{
+    const evs = (it.evidence_spans && it.evidence_spans.length) ? it.evidence_spans : (it.evidence_span ? [it.evidence_span] : []);
+    html += "<div class='item' data-idx='"+idx+"'>"
+      + "<div><span class='pill'>"+esc(it.entity_label)+"</span> <span class='mono'>"+esc(it.entity_key)+"</span>"
+      + " <span class='mono'>conf="+(it.confidence||0).toFixed(3)+"</span></div>"
+      + "<div class='small muted'>"+esc(it.why||"")+"</div>";
+    if(evs.length){
+      html += "<div class='small muted' style='margin-top:6px'>evidence:</div>";
+      evs.forEach((sp, i)=>{
+        html += "<div class='mono muted' style='margin-top:4px'>"
+             + "<button class='btnlink' data-idx='"+idx+"' data-ev='"+i+"'>jump#"+(i+1)+"</button> "
+             + esc(sp)
+             + "</div>";
+      });
+    } else {
+      html += "<div class='mono muted' style='margin-top:6px'>(no evidence)</div>";
+    }
+    html += "</div>";
+  });
+  box.innerHTML = html;
+
+  async function highlightEvidence(it, evIndex){
+    const body = window._docBodyRaw || "";
+    const starts = (it.evidence_starts && it.evidence_starts.length) ? it.evidence_starts : (it.evidence_start!=null ? [it.evidence_start] : []);
+    const ends = (it.evidence_ends && it.evidence_ends.length) ? it.evidence_ends : (it.evidence_end!=null ? [it.evidence_end] : []);
+    const evs = (it.evidence_spans && it.evidence_spans.length) ? it.evidence_spans : (it.evidence_span ? [it.evidence_span] : []);
+
+    const s = (starts && starts.length>evIndex) ? starts[evIndex] : null;
+    const e = (ends && ends.length>evIndex) ? ends[evIndex] : null;
+    if(s!=null && e!=null && e> s && s>=0 && e<=body.length){
+      document.getElementById('body').innerHTML = "<pre>"+highlightBody(body, s, e)+"</pre>";
+      scrollToHighlight();
+      return;
+    }
+
+    // fallback: locate evidence span in body
+    const span = (evs && evs.length>evIndex) ? (evs[evIndex]||"") : "";
+    if(span){
+      const pos = body.indexOf(span);
+      if(pos>=0){
+        document.getElementById('body').innerHTML = "<pre>"+highlightBody(body, pos, pos+span.length)+"</pre>";
+        scrollToHighlight();
+        return;
+      }
+    }
+
+    // fallback: request preview snippet (useful if body is truncated)
+    try{
+      const p = await post("/admin/softlinks/preview", {
+        project_id,
+        doc_id,
+        entity_label: it.entity_label,
+        entity_key: it.entity_key,
+        window: 240
+      });
+      setMsg("preview only (body truncated or offset missing)");
+      // show preview as simple alert in body area footer
+      const sn = (p && p.evidences && p.evidences.length) ? (p.evidences[0].snippet||"") : (p.snippet||"");
+      if(sn){
+        document.getElementById('body').innerHTML = "<pre>"+esc(sn)+"</pre>";
+      }
+    } catch(e){
+      setMsg("cannot highlight: " + e.message);
+    }
+  }
+
+  // event delegation for evidence jump buttons
+  box.querySelectorAll("button.btnlink").forEach(btn=>{
+    btn.addEventListener("click", (ev)=>{
+      ev.stopPropagation();
+      const idx = parseInt(btn.getAttribute("data-idx"),10);
+      const evIdx = parseInt(btn.getAttribute("data-ev"),10);
+      const it = items[idx];
+      setMsg("highlight...");
+      highlightEvidence(it, evIdx).then(()=>setMsg("highlighted")).catch(e=>setMsg("error: "+e.message));
+    });
+  });
+
+  // clicking item highlights the first evidence
+  box.querySelectorAll(".item").forEach(div=>{
+    div.addEventListener("click", ()=>{
+      const idx = parseInt(div.getAttribute("data-idx"),10);
+      const it = items[idx];
+      setMsg("highlight...");
+      highlightEvidence(it, 0).then(()=>setMsg("highlighted")).catch(e=>setMsg("error: "+e.message));
+    });
+  });
+}
+
+function applyQueryParams(){
+  const qs = new URLSearchParams(location.search);
+  if(qs.get("project_id")) document.getElementById("project").value = qs.get("project_id");
+  if(qs.get("doc_id")) document.getElementById("doc").value = qs.get("doc_id");
+}
+
+applyQueryParams();
+document.getElementById('load').addEventListener('click', ()=>loadDoc().catch(e=>setMsg("error: "+e.message)));
+</script>
+</body>
+</html>

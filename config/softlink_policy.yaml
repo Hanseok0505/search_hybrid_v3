@@ -1,0 +1,67 @@
+# Softlink policy (YAML has precedence over env)
+# - auto_approve: proposed -> approved auto promotion rules
+# - evidence: evidence requirements for suggestions
+# - review: reviewer comment limits
+
+auto_approve:
+  enabled: true
+  default_min_conf: 0.92
+  default_max_per_label: 2
+  require_id_evidence: true
+  id_patterns:
+  - \bCO-\d{4}-\d+\b
+  - \bNCR-\d{4}-\d+\b
+  - \bRFI-\d{4}-\d+\b
+  - \b[A-Z]-\d{3}\b
+  - \bACT-[A-Z0-9-]+\b
+  per_label:
+    Drawing:
+      min_conf: 0.94
+      max_per_label: 1
+      require_id_evidence: true
+    ChangeOrder:
+      min_conf: 0.93
+      max_per_label: 1
+      require_id_evidence: true
+    NCR:
+      min_conf: 0.93
+      max_per_label: 1
+      require_id_evidence: true
+    RFI:
+      min_conf: 0.92
+      max_per_label: 2
+      require_id_evidence: true
+    Activity:
+      min_conf: 0.9
+      max_per_label: 3
+      require_id_evidence: false
+evidence:
+  required: true
+  max_per_suggestion: 3
+  require_offset: true
+  min_offset_ratio: 0.72
+review:
+  max_comment_chars: 200
+
+# Review SLA (optional): due_at 계산 + 상태(on_time/due_soon/overdue) 업데이트
+# - due_at: created_at + due_hours
+# - sla_state: due_soon_hours 이내면 due_soon
+# - auto_expire: overdue 후 grace_hours 경과 시 expired 처리(선택)
+sla:
+  enabled: true
+  default_due_hours: 48
+  due_soon_hours: 8
+  auto_expire_enabled: true
+  grace_hours: 72
+  # label/doc_type별 더 촉박한 SLA 적용 (해당되는 경우 default보다 우선)
+  per_label:
+    NCR: { due_hours: 12 }
+    RFI: { due_hours: 18 }
+    ChangeOrder: { due_hours: 24 }
+  per_doc_type:
+    meeting_minutes: { due_hours: 36 }
+    weekly_report: { due_hours: 48 }
+  # confidence가 높을수록 더 빠른 검수(선택): min_conf 이상이면 due_hours로 오버라이드
+  confidence_tiers:
+    - { min_conf: 0.95, due_hours: 12 }
+    - { min_conf: 0.90, due_hours: 24 }

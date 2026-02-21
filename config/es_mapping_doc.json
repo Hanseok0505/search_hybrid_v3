@@ -1,0 +1,139 @@
+{
+  "settings": {
+    "analysis": {
+      "analyzer": {
+        "ko_en_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": [
+            "lowercase"
+          ]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "tenant_id": {
+        "type": "keyword"
+      },
+      "project_id": {
+        "type": "keyword"
+      },
+      "project_ids": {
+        "type": "keyword"
+      },
+      "security_level": {
+        "type": "keyword"
+      },
+      "security_confidence": {
+        "type": "float"
+      },
+      "acl": {
+        "type": "keyword"
+      },
+      "doc_id": {
+        "type": "keyword"
+      },
+      "doc_type": {
+        "type": "keyword"
+      },
+      "taxonomy": {
+        "type": "keyword"
+      },
+      "taxonomy_confidence": {
+        "type": "float"
+      },
+      "title": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "body": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "summary": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "tags": {
+        "type": "keyword"
+      },
+      "created_at": {
+        "type": "date"
+      },
+      "updated_at": {
+        "type": "date"
+      },
+      "source_system": {
+        "type": "keyword"
+      },
+      "source_uri": {
+        "type": "keyword"
+      },
+      "extract_meta": {
+        "properties": {
+          "mime": {
+            "type": "keyword"
+          },
+          "dp_used": {
+            "type": "boolean"
+          },
+          "parse_status": {
+            "type": "keyword"
+          },
+          "extract_decision": {
+            "type": "object",
+            "enabled": false
+          }
+        }
+      },
+      "refs": {
+        "properties": {
+          "drawing_no": {
+            "type": "keyword"
+          },
+          "drawing_rev": {
+            "type": "keyword"
+          },
+          "co_no": {
+            "type": "keyword"
+          },
+          "ncr_no": {
+            "type": "keyword"
+          },
+          "rfi_no": {
+            "type": "keyword"
+          },
+          "activity_id": {
+            "type": "keyword"
+          }
+        }
+      },
+      "signals": {
+        "type": "nested",
+        "properties": {
+          "kind": {
+            "type": "keyword"
+          },
+          "value": {
+            "type": "keyword"
+          },
+          "num": {
+            "type": "double"
+          },
+          "unit": {
+            "type": "keyword"
+          },
+          "span_start": {
+            "type": "integer"
+          },
+          "span_end": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

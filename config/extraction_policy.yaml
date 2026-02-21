@@ -1,0 +1,42 @@
+# Extraction decision policy (Tika first, Upstage DP fallback)
+always_dp_ext:
+  - .png
+  - .jpg
+  - .jpeg
+  - .tif
+  - .tiff
+  - .bmp
+  - .heic
+
+unsupported_ext:
+  - .dwg
+  - .dxf
+  - .rvt
+  - .ifc
+
+pdf:
+  # If Tika text is too short or noisy, try DP.
+  min_chars: 300
+  min_score: 0.35
+  max_control_ratio: 0.02
+  max_replacement_ratio: 0.01
+  table_heavy:
+    pipe_count: 50
+    tab_count: 200
+
+generic:
+  min_chars: 120
+  min_score: 0.25
+
+dp:
+  enabled: true
+  max_file_mb: 25
+
+  # Optional: run DP on a small sample even when Tika looks OK
+  # to measure quality and/or choose the better output.
+  ab_test:
+    enabled: false
+    sample_rate: 0.02   # 2% deterministic sample by file path hash
+    choose_best: true
+    min_gain: 0.05      # DP must beat Tika score by this margin to override (unless always_dp_ext)
+    bias_dp: 0.02       # small bias for DP output (markdown structure) in tie cases

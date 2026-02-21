@@ -1,0 +1,5 @@
+entity_label,key,name,desc,aliases,security_level,acl
+Drawing,S-102,철골 접합 상세도,S-102 도면(철골 접합),S102|S-102,confidential-high,"role:pm,group:site-001"
+ChangeOrder,CO-2025-014,철골 접합부 변경,철골 접합부 상세 변경 계약,CO14|CO-2025-014,confidential-high,"role:pm,group:site-001"
+NCR,NCR-2025-0009,볼트 체결 불량,고장력볼트 토크 재검, ,confidential-high,"role:pm,group:site-001"
+Activity,ACT-STEEL-ERECT-010,철골 설치,철골 반입/설치 공정, ,confidential-high,"role:pm,group:site-001"

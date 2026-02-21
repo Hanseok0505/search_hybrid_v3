@@ -1,0 +1,36 @@
+# Declarative rules for deterministic hard links created from refs/signals.
+relationship: RELATES_TO
+
+rules:
+  - kind: DRAWING_NO
+    ref_key: drawing_no
+    label: Drawing
+    prop: drawing_no
+
+  - kind: CO_NO
+    ref_key: co_no
+    label: ChangeOrder
+    prop: co_no
+
+  - kind: NCR_NO
+    ref_key: ncr_no
+    label: NCR
+    prop: ncr_no
+
+  - kind: RFI_NO
+    ref_key: rfi_no
+    label: RFI
+    prop: rfi_id
+
+  - kind: ACTIVITY_ID
+    ref_key: activity_id
+    label: Activity
+    prop: activity_id
+
+composite_rules:
+  - name: drawing_revision
+    when_all_refs: [drawing_no, drawing_rev]
+    label: DrawingRevision
+    props:
+      drawing_no: drawing_no
+      rev: drawing_rev

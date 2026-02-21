@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"/>
+  <title>Softlink Review Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 16px; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+    input, select, button { padding: 8px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono"; font-size: 12px; }
+    .muted { color:#666; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .panel { border:1px solid #ddd; padding:12px; border-radius: 8px; }
+    .panel h3 { margin:0 0 10px 0; font-size: 16px; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { border:1px solid #ddd; padding: 8px; vertical-align: top; }
+    th { background:#f6f6f6; text-align:left; }
+    .kpi { display:flex; gap:12px; flex-wrap:wrap; }
+    .kpi .box { border:1px solid #ddd; border-radius:10px; padding:10px 12px; min-width: 180px; }
+    .kpi .val { font-size: 18px; font-weight: 700; }
+    .kpi .lbl { font-size: 12px; color:#666; margin-top:4px; }
+    .svgwrap { overflow-x:auto; }
+    .legend { display:flex; gap:10px; font-size: 12px; margin-top:6px; flex-wrap:wrap; }
+    .swatch { width:12px; height:12px; display:inline-block; border:1px solid #ccc; margin-right:6px; vertical-align:middle; }
+    .btnlink { text-decoration: underline; background:none; border:none; padding:0; cursor:pointer; color:#0366d6; }
+  </style>
+</head>
+<body>
+  <h2>Softlink Review Dashboard</h2>
+  <div class="row">
+    <label>API Base <input id="base" value="" placeholder="(비우면 same origin)"/></label>
+    <label>Project <input id="project" value="PJT-2025-001"/></label>
+    <label>Days <input id="days" type="number" value="14" min="1" max="90" style="width:90px"/></label>
+    <button id="load">Load</button>
+    <span class="muted">|</span>
+    <button class="btnlink" onclick="window.location.href='/ui/admin_softlinks.html'">Go to Admin Console</button>
+  </div>
+
+  <div class="row" style="margin-top:8px">
+    <label style="flex:1">Bearer Token <input id="token" style="width:100%" placeholder="JWT (admin/pm 권한)"/></label>
+    <span class="right mono" id="msg"></span>
+  </div>
+
+  <div id="kpi" class="kpi" style="margin-top:12px"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>Reviewed per Day</h3>
+      <div class="svgwrap">
+        <svg id="chart" width="820" height="260"></svg>
+      </div>
+      <div class="legend">
+        <span><span class="swatch" style="background:#2ecc71"></span>approved</span>
+        <span><span class="swatch" style="background:#e74c3c"></span>rejected</span>
+        <span><span class="swatch" style="background:#95a5a6"></span>expired</span>
+      </div>
+      <div class="muted" style="margin-top:6px">※ 순수 SVG로 렌더링 (외부 라이브러리 없음)</div>
+    </div>
+
+    <div class="panel">
+      <h3>Label Breakdown (Reviewed)</h3>
+      <table id="byLabel">
+        <thead><tr><th>Label</th><th>Count</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="panel" style="grid-column: 1 / span 2">
+      <h3>Reviewer Leaderboard</h3>
+      <table id="lb">
+        <thead>
+          <tr>
+            <th>Reviewer</th>
+            <th>Total</th>
+            <th>Approved</th>
+            <th>Rejected</th>
+            <th>Expired</th>
+            <th>Avg Lead Time (h)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+function apiBase(){
+  const b = document.getElementById('base').value.trim();
+  return b ? b.replace(/\/$/,'') : '';
+}
+function authHeader(){
+  const t = document.getElementById('token').value.trim();
+  return t ? {'Authorization': 'Bearer ' + t} : {};
+}
+function showMsg(s){ document.getElementById('msg').textContent = s || ''; }
+
+async function postJson(path, body){
+  const url = apiBase() + path;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', ...authHeader()},
+    body: JSON.stringify(body)
+  });
+  if(!res.ok){
+    const tx = await res.text();
+    throw new Error(res.status + ' ' + tx);
+  }
+  return await res.json();
+}
+
+function fmtHours(sec){
+  if(sec === null || sec === undefined) return '-';
+  const h = sec / 3600.0;
+  return h.toFixed(2);
+}
+function fmtPct(x){
+  if(x === null || x === undefined) return '-';
+  return (x*100).toFixed(1) + '%';
+}
+
+function renderKPI(metrics){
+  const lead = metrics.lead_time_sec || {};
+  const sla = metrics.sla || {};
+  const el = document.getElementById('kpi');
+  el.innerHTML = '';
+  const boxes = [
+    {val: fmtHours(lead.avg), lbl: 'Avg lead time (hours)'},
+    {val: fmtHours(lead.p50), lbl: 'P50 lead time (hours)'},
+    {val: fmtHours(lead.p90), lbl: 'P90 lead time (hours)'},
+    {val: fmtPct(sla.on_time_ratio), lbl: 'SLA on-time ratio'},
+    {val: String(sla.total_reviewed ?? 0), lbl: 'Reviewed (window)'},
+  ];
+  for(const b of boxes){
+    const div = document.createElement('div');
+    div.className = 'box';
+    div.innerHTML = '<div class="val">'+b.val+'</div><div class="lbl">'+b.lbl+'</div>';
+    el.appendChild(div);
+  }
+}
+
+function renderLabelTable(byLabel){
+  const tb = document.querySelector('#byLabel tbody');
+  tb.innerHTML = '';
+  const entries = Object.entries(byLabel || {}).sort((a,b)=>b[1]-a[1]).slice(0,50);
+  for(const [k,v] of entries){
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td class="mono">'+k+'</td><td>'+v+'</td>';
+    tb.appendChild(tr);
+  }
+  if(entries.length===0){
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="2" class="muted">No data</td>';
+    tb.appendChild(tr);
+  }
+}
+
+function renderLeaderboard(rows){
+  const tb = document.querySelector('#lb tbody');
+  tb.innerHTML = '';
+  for(const r of (rows||[])){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono">${r.reviewer ?? ''}</td>
+      <td>${r.reviewed_total ?? 0}</td>
+      <td>${r.approved ?? 0}</td>
+      <td>${r.rejected ?? 0}</td>
+      <td>${r.expired ?? 0}</td>
+      <td>${fmtHours(r.avg_lead_time_sec)}</td>
+    `;
+    tb.appendChild(tr);
+  }
+  if(!rows || rows.length===0){
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="6" class="muted">No data</td>';
+    tb.appendChild(tr);
+  }
+}
+
+function renderChart(perDay){
+  const svg = document.getElementById('chart');
+  // clear
+  while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const rows = perDay || [];
+  const W = parseInt(svg.getAttribute('width'),10);
+  const H = parseInt(svg.getAttribute('height'),10);
+  const pad = {l: 48, r: 18, t: 18, b: 46};
+  const innerW = W - pad.l - pad.r;
+  const innerH = H - pad.t - pad.b;
+
+  const maxTotal = Math.max(1, ...rows.map(r=>r.total||0));
+  const n = rows.length || 1;
+  const barW = innerW / n;
+
+  // axes
+  const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+  ax.setAttribute('x1', pad.l);
+  ax.setAttribute('y1', pad.t + innerH);
+  ax.setAttribute('x2', pad.l + innerW);
+  ax.setAttribute('y2', pad.t + innerH);
+  ax.setAttribute('stroke', '#333');
+  svg.appendChild(ax);
+
+  const ay = document.createElementNS('http://www.w3.org/2000/svg','line');
+  ay.setAttribute('x1', pad.l);
+  ay.setAttribute('y1', pad.t);
+  ay.setAttribute('x2', pad.l);
+  ay.setAttribute('y2', pad.t + innerH);
+  ay.setAttribute('stroke', '#333');
+  svg.appendChild(ay);
+
+  // y ticks (0, 50%, 100%)
+  const ticks = [0, 0.5, 1.0];
+  for(const t of ticks){
+    const y = pad.t + innerH - (t*innerH);
+    const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1', pad.l);
+    ln.setAttribute('y1', y);
+    ln.setAttribute('x2', pad.l + innerW);
+    ln.setAttribute('y2', y);
+    ln.setAttribute('stroke', '#eee');
+    svg.appendChild(ln);
+
+    const tx = document.createElementNS('http://www.w3.org/2000/svg','text');
+    tx.setAttribute('x', pad.l - 6);
+    tx.setAttribute('y', y + 4);
+    tx.setAttribute('text-anchor','end');
+    tx.setAttribute('font-size','11');
+    tx.setAttribute('fill','#333');
+    tx.textContent = Math.round(maxTotal * t);
+    svg.appendChild(tx);
+  }
+
+  const colors = {approved:'#2ecc71', rejected:'#e74c3c', expired:'#95a5a6'};
+
+  for(let i=0;i<rows.length;i++){
+    const r = rows[i];
+    const x0 = pad.l + i*barW + Math.max(1, barW*0.1);
+    const bw = Math.max(2, barW*0.8);
+
+    const total = r.total || 0;
+    const scale = innerH / maxTotal;
+
+    // stacked from bottom
+    let yBase = pad.t + innerH;
+    const parts = [
+      {k:'approved', v:r.approved||0},
+      {k:'rejected', v:r.rejected||0},
+      {k:'expired',  v:r.expired||0},
+    ];
+    for(const p of parts){
+      const h = p.v * scale;
+      if(h<=0) continue;
+      const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      rect.setAttribute('x', x0);
+      rect.setAttribute('y', yBase - h);
+      rect.setAttribute('width', bw);
+      rect.setAttribute('height', h);
+      rect.setAttribute('fill', colors[p.k]);
+      svg.appendChild(rect);
+      yBase -= h;
+    }
+
+    // x labels (every 2)
+    if(i % 2 === 0){
+      const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lbl.setAttribute('x', x0 + bw/2);
+      lbl.setAttribute('y', pad.t + innerH + 18);
+      lbl.setAttribute('text-anchor','middle');
+      lbl.setAttribute('font-size','10');
+      lbl.setAttribute('fill','#333');
+      // day "YYYY-MM-DD" -> "MM-DD"
+      const d = (r.day||'').slice(5);
+      lbl.textContent = d;
+      svg.appendChild(lbl);
+    }
+
+    // tooltip-ish total number at top if non-zero
+    if(total>0){
+      const tt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      tt.setAttribute('x', x0 + bw/2);
+      tt.setAttribute('y', pad.t + innerH - (total*scale) - 4);
+      tt.setAttribute('text-anchor','middle');
+      tt.setAttribute('font-size','10');
+      tt.setAttribute('fill','#333');
+      tt.textContent = total;
+      svg.appendChild(tt);
+    }
+  }
+}
+
+async function loadAll(){
+  try{
+    showMsg('loading...');
+    const project_id = document.getElementById('project').value.trim();
+    const days_back = parseInt(document.getElementById('days').value,10) || 14;
+
+    const metrics = await postJson('/admin/softlinks/metrics', {project_id, days_back});
+    renderKPI(metrics);
+    renderChart(metrics.reviewed_per_day || []);
+    renderLeaderboard(metrics.reviewer_leaderboard || []);
+    renderLabelTable(metrics.by_label_reviewed || {});
+    showMsg('ok');
+  }catch(e){
+    console.error(e);
+    showMsg('ERROR: ' + (e.message||e));
+  }
+}
+
+document.getElementById('load').addEventListener('click', loadAll);
+</script>
+</body>
+</html>

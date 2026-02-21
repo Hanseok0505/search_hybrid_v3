@@ -1,0 +1,53 @@
+{
+  "settings": {
+    "analysis": {
+      "analyzer": {
+        "ko_en_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": [
+            "lowercase"
+          ]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "tenant_id": {
+        "type": "keyword"
+      },
+      "project_id": {
+        "type": "keyword"
+      },
+      "security_level": {
+        "type": "keyword"
+      },
+      "acl": {
+        "type": "keyword"
+      },
+      "entity_id": {
+        "type": "keyword"
+      },
+      "entity_label": {
+        "type": "keyword"
+      },
+      "key": {
+        "type": "keyword"
+      },
+      "name": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "aliases": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      },
+      "desc": {
+        "type": "text",
+        "analyzer": "ko_en_analyzer"
+      }
+    }
+  }
+}
